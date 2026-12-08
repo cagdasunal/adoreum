@@ -1,0 +1,76 @@
+/* Adoreum site script, core part (ADR-079). Register site-wide, in the footer: it runs where it is placed, with no ready event.
+   It does what local's preview script (shared/runtime-preview.js) does and Webflow cannot do natively:
+   1. Membership billing switch: Enter or Space on a .plans_toggle-option clicks it, so the Webflow Interaction runs as for a mouse;
+      aria-pressed follows the is-current class the Interaction moves.
+   2. Phone picker ([data-phone-picker], contact and register): the visible flag and code follow the chosen option. Flags come from
+      flag-icons 4x3 (MIT, the set local uses); gb keeps the page's own image.
+   3. List filler: takes the lists the data parts (adoreum-site-phone.js, adoreum-site-countries.js) push to window.adoreumLists,
+      in either load order, and fills a select that holds fewer options than the list. */
+(() => {
+  if (window.__adoreumSiteV1) return;
+  window.__adoreumSiteV1 = true;
+
+  const all = (selector) => Array.from(document.querySelectorAll(selector));
+  const flags = 'https://cdn.jsdelivr.net/npm/flag-icons@7.6.0/flags/4x3/';
+  const indicatorA = 0x1F1E6; /* regional indicator letter A: two of them make a flag emoji */
+
+  all('.plans_toggle-option').forEach((option) => {
+    const press = () => option.setAttribute('aria-pressed', String(option.classList.contains('is-current')));
+    option.setAttribute('tabindex', '0');
+    option.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      option.click();
+    });
+    new MutationObserver(press).observe(option, { attributes: true, attributeFilter: ['class'] });
+    press();
+  });
+
+  const pickers = all('[data-phone-picker]').map((picker) => {
+    const select = picker.querySelector('select');
+    const flag = picker.querySelector('[data-phone-flag]');
+    const code = picker.querySelector('[data-phone-code]');
+    if (!select || !flag || !code) return () => {};
+    const own = flag.getAttribute('src'); /* the page's gb image */
+    const show = () => {
+      const option = select.options[select.selectedIndex];
+      if (!option) return;
+      const points = Array.from(option.textContent.split(' ')[0], (c) => c.codePointAt(0));
+      if (points.length === 2 && points.every((p) => p >= indicatorA && p < indicatorA + 26)) {
+        const iso = String.fromCharCode(97 + points[0] - indicatorA, 97 + points[1] - indicatorA);
+        flag.removeAttribute('srcset');
+        flag.setAttribute('src', iso === 'gb' ? own : flags + iso + '.svg');
+      }
+      code.textContent = option.value;
+    };
+    select.addEventListener('change', show);
+    show();
+    return show;
+  });
+
+  /* A list is [kind, codes, local]: kind 'phone' (ISO + dial digits per entry) or 'country' (ISO per entry), in local's order;
+     local holds local's text for every name that a browser's Intl.DisplayNames still words differently once "&" reads "and" and a leading
+     "St." reads "Saint". The United Kingdom is the default. */
+  const fill = ([kind, codes, local]) => {
+    const phone = kind === 'phone';
+    const items = codes.match(phone ? /[A-Z]{2}\d+/g : /[A-Z]{2}/g);
+    const names = new Intl.DisplayNames(['en'], { type: 'region' });
+    all(phone ? '[data-phone-picker] select' : 'select#country').forEach((select) => {
+      if (select.options.length >= items.length) return;
+      select.textContent = '';
+      items.forEach((item) => {
+        const iso = item.slice(0, 2);
+        const name = local[iso] || names.of(iso).replace(/&/g, 'and').replace(/^St\. /, 'Saint ');
+        const dial = '+' + item.slice(2);
+        const emoji = String.fromCodePoint(indicatorA + iso.charCodeAt(0) - 65, indicatorA + iso.charCodeAt(1) - 65);
+        const home = iso === 'GB';
+        select.add(new Option(phone ? emoji + ' ' + name + ' (' + dial + ')' : name, phone ? dial : name, home, home));
+      });
+    });
+    pickers.forEach((show) => show());
+  };
+
+  const queue = window.adoreumLists = window.adoreumLists || [];
+  queue.forEach(fill);
+  queue.push = fill;
+})();
