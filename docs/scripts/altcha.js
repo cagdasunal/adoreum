@@ -27,6 +27,9 @@
   const ENGINE_SRI = "sha384-o8wsExRs3yBsfUXfISpwUcHEvaS/tyfoZwqP04geB2c3ZVL5zTzZOIQWRCCpiNPl";
   const MAX_NUMBER = 100000; // proof of work: the widget tries 0..MAX_NUMBER
   const BOX_FORM_SELECTOR = "form#wf-form-Contact, form#wf-form-Register-Form";
+  // A later step of the same send (config "box_skip_when"): a box form holding a match sends without
+  // asking the box again (its solution is single-use).
+  const BOX_SKIP_WHEN = "[data-ms-member=\"token\"][required]";
   // The glue's own FORM_SELECTOR: the Webflow forms whose server wants a cf-turnstile-response.
   const TS_FORM_SELECTOR = ".w-form form[data-turnstile-sitekey]";
   const TIMEOUT_MS = 8000;
@@ -267,6 +270,7 @@
 
   // "send" / "open" (the Worker or the engine did not answer) / "refuse".
   async function altchaCheck(form) {
+    if (form.querySelector(BOX_SKIP_WHEN)) return "send";
     if (!widgetOf(form)) return form.__abDown ? "open" : "refuse"; // the engine is still loading
     let payload = payloadOf(form);
     if (!payload && stateOf(form) === "verifying") {
