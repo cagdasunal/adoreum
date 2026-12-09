@@ -5,7 +5,9 @@
    2. Phone picker ([data-phone-picker], contact and register): the visible flag and code follow the chosen option. Flags come from
       flag-icons 4x3 (MIT, the set local uses); gb keeps the page's own image.
    3. List filler: takes the lists the data parts (adoreum-site-phone.js, adoreum-site-countries.js) push to window.adoreumLists,
-      in either load order, and fills a select that holds fewer options than the list. */
+      in either load order, and fills a select that holds fewer options than the list.
+   4. Member multi-choice (register, ADR-102; live only, local runs no Memberstack): Memberstack joins a checkbox group with ",", the app's members hold "|" (the old
+      site's profile.js). As there, a hidden field takes the group's data-ms-member and gets the ticked values joined with "|". */
 (() => {
   if (window.__adoreumSiteV1) return;
   window.__adoreumSiteV1 = true;
@@ -69,6 +71,19 @@
     });
     pickers.forEach((show) => show());
   };
+
+  all('.register_options[data-ms-member]').forEach((group) => {
+    const field = document.createElement('input');
+    field.type = 'hidden';
+    field.setAttribute('data-ms-member', group.getAttribute('data-ms-member'));
+    const copy = () => {
+      field.value = Array.from(group.querySelectorAll('[data-ms-value]:checked'), (box) => box.getAttribute('data-ms-value')).join('|');
+    };
+    group.removeAttribute('data-ms-member');
+    group.appendChild(field);
+    group.addEventListener('change', copy);
+    copy();
+  });
 
   const queue = window.adoreumLists = window.adoreumLists || [];
   queue.forEach(fill);
