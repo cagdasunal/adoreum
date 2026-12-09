@@ -45,7 +45,13 @@
     "--altcha-color-neutral-content": "#ec489c",
     "--altcha-checkbox-border-color": "#ec489c",
     "--altcha-color-primary": "#ec489c",
-    "--altcha-color-primary-content": "#3a2828"
+    "--altcha-color-primary-content": "#3a2828",
+    "--altcha-checkbox-size": "0.8125rem",
+    "font-family": "\"Publico Text Mono\", \"Courier New\", Courier, monospace",
+    "font-size": "0.75rem",
+    "font-weight": "400",
+    "letter-spacing": "0.0625rem",
+    "text-transform": "uppercase"
   };
 
   const boxForms = [];
@@ -241,7 +247,7 @@
     const w = document.createElement("altcha-widget");
     w.setAttribute("challenge", form.__abChallenge); // made in this page (makeChallenge)
     w.setAttribute("name", "altcha");
-    w.setAttribute("configuration", JSON.stringify({ hideFooter: true }));
+    w.setAttribute("configuration", JSON.stringify({ hideFooter: true, type: "native", hideLogo: true }));
     for (const k in BOX_VARS) w.style.setProperty(k, BOX_VARS[k]);
     // No class "altcha" on the element: the engine's own .altcha rule hides anything with that
     // class that has no data-visible, which would hide the box.
