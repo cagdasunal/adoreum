@@ -7,7 +7,9 @@
    3. List filler: takes the lists the data parts (adoreum-site-phone.js, adoreum-site-countries.js) push to window.adoreumLists,
       in either load order, and fills a select that holds fewer options than the list.
    4. Member multi-choice (register, ADR-102; live only, local runs no Memberstack): Memberstack joins a checkbox group with ",", the app's members hold "|" (the old
-      site's profile.js). As there, a hidden field takes the group's data-ms-member and gets the ticked values joined with "|". */
+      site's profile.js). As there, a hidden field takes the group's data-ms-member and gets the ticked values joined with "|".
+   5. Footer newsletter (ADR-105): the Join button (.footer_submit) is hidden at rest in the style sheet; focusing the email input adds its combo
+      is-visible (fade and 8px slide are the sheet's). It stays while focus is inside the form or the field holds an address. */
 (() => {
   if (window.__adoreumSiteV1) return;
   window.__adoreumSiteV1 = true;
@@ -84,6 +86,20 @@
     group.addEventListener('change', copy);
     copy();
   });
+
+  const footerInput = document.querySelector('.footer_input');
+  const footerSubmit = document.querySelector('.footer_submit');
+  if (footerInput && footerSubmit && footerInput.form) {
+    const footerForm = footerInput.form;
+    if (footerInput.value) footerSubmit.classList.add('is-visible');
+    footerInput.addEventListener('focus', () => footerSubmit.classList.add('is-visible'));
+    footerForm.addEventListener('focusout', () => {
+      window.requestAnimationFrame(() => {
+        if (footerForm.contains(document.activeElement) || footerInput.value) return;
+        footerSubmit.classList.remove('is-visible');
+      });
+    });
+  }
 
   const queue = window.adoreumLists = window.adoreumLists || [];
   queue.forEach(fill);
