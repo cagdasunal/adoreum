@@ -9,7 +9,9 @@
    4. Member multi-choice (register, ADR-102; live only, local runs no Memberstack): Memberstack joins a checkbox group with ",", the app's members hold "|" (the old
       site's profile.js). As there, a hidden field takes the group's data-ms-member and gets the ticked values joined with "|".
    5. Footer newsletter (ADR-105): the Join button (.footer_submit) is hidden at rest in the style sheet; focusing the email input adds its combo
-      is-visible (fade and 8px slide are the sheet's). It stays while focus is inside the form or the field holds an address. */
+      is-visible (fade and 8px slide are the sheet's). It stays while focus is inside the form or the field holds an address.
+   6. Team member page, "See all our people" (ADR-120): the button (aria-controls names the more-grid) hides the grid's items after the third,
+      and a press shows them in place (a second press hides them again); aria-expanded follows. No motion, so nothing to reduce. */
 (() => {
   if (window.__adoreumSiteV1) return;
   window.__adoreumSiteV1 = true;
@@ -100,6 +102,18 @@
       });
     });
   }
+
+  all('.team-member_see-all[aria-controls]').forEach((button) => {
+    const grid = document.getElementById(button.getAttribute('aria-controls'));
+    const rest = grid ? Array.from(grid.children).slice(3) : [];
+    if (!rest.length) return;
+    const show = (open) => {
+      rest.forEach((item) => { item.hidden = !open; });
+      button.setAttribute('aria-expanded', String(open));
+    };
+    show(false);
+    button.addEventListener('click', () => show(button.getAttribute('aria-expanded') !== 'true'));
+  });
 
   const queue = window.adoreumLists = window.adoreumLists || [];
   queue.forEach(fill);
