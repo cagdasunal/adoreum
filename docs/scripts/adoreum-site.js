@@ -11,7 +11,8 @@
    5. Footer newsletter (ADR-105): the Join button (.footer_submit) is hidden at rest in the style sheet; focusing the email input adds its combo
       is-visible (fade and 8px slide are the sheet's). It stays while focus is inside the form or the field holds an address.
    6. Team member page, "See all our people" (ADR-120): the button (aria-controls names the more-grid) hides the grid's items after the third,
-      and a press shows them in place (a second press hides them again); aria-expanded follows. No motion, so nothing to reduce. */
+      and a press (click, Enter or Space: it is a role="button" block) shows them in place, a second press hides them again; aria-expanded follows.
+      No motion, so nothing to reduce. */
 (() => {
   if (window.__adoreumSiteV1) return;
   window.__adoreumSiteV1 = true;
@@ -113,6 +114,11 @@
     };
     show(false);
     button.addEventListener('click', () => show(button.getAttribute('aria-expanded') !== 'true'));
+    button.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      button.click();
+    });
   });
 
   const queue = window.adoreumLists = window.adoreumLists || [];
