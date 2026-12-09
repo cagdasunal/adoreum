@@ -52,7 +52,7 @@
     "--altcha-color-primary": "#ec489c",
     "--altcha-color-primary-content": "#3a2828",
     "--altcha-checkbox-size": "0.8125rem",
-    "font-family": "\"Publico Text Mono\", \"Courier New\", Courier, monospace",
+    "font-family": "\"Publicotextmono Romanno 2 Trial\", \"Courier New\", Courier, monospace",
     "font-size": "0.75rem",
     "font-weight": "400",
     "letter-spacing": "0.0625rem",
