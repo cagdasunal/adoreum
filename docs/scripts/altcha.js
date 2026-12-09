@@ -44,6 +44,11 @@
     "--altcha-color-base-content": "#ec489c",
     "--altcha-color-neutral-content": "#ec489c",
     "--altcha-checkbox-border-color": "#ec489c",
+    "--altcha-checkbox-border-radius": "0.125rem",
+    "--altcha-checkbox-border-width": "1px",
+    "--altcha-color-success": "#ec489c",
+    "--altcha-color-success-content": "#ffffff",
+    "--altcha-input-background-color": "transparent",
     "--altcha-color-primary": "#ec489c",
     "--altcha-color-primary-content": "#3a2828",
     "--altcha-checkbox-size": "0.8125rem",
@@ -53,6 +58,9 @@
     "letter-spacing": "0.0625rem",
     "text-transform": "uppercase"
   };
+  // The tick's own look (config "box_tick"): the engine's rules hard-code the border style ("solid") and the
+  // gap between the tick and its label (0.5rem) and have no variable for either.
+  const BOX_TICK = {"borderStyle": "dashed", "gap": "0.4375rem"};
 
   const boxForms = [];
 
@@ -242,12 +250,24 @@
     }
   }
 
+  // Sets the box's tick (border style) and its row (gap) as configured, now and whenever the engine draws them again.
+  function tickLook(w) {
+    const apply = function () {
+      const cb = w.querySelector('input[type="checkbox"]');
+      if (cb && BOX_TICK.borderStyle && cb.style.borderStyle !== BOX_TICK.borderStyle) cb.style.borderStyle = BOX_TICK.borderStyle;
+      const row = w.querySelector(".altcha-checkbox-wrap");
+      if (row && BOX_TICK.gap && row.style.gap !== BOX_TICK.gap) row.style.gap = BOX_TICK.gap;
+    };
+    apply();
+    if (window.MutationObserver) new MutationObserver(apply).observe(w, { childList: true, subtree: true });
+  }
+
   function injectBox(form) {
     if (form.__abWidget) return;
     const w = document.createElement("altcha-widget");
     w.setAttribute("challenge", form.__abChallenge); // made in this page (makeChallenge)
     w.setAttribute("name", "altcha");
-    w.setAttribute("configuration", JSON.stringify({ hideFooter: true, type: "native", hideLogo: true }));
+    w.setAttribute("configuration", JSON.stringify({ hideFooter: true, type: "checkbox", hideLogo: true }));
     for (const k in BOX_VARS) w.style.setProperty(k, BOX_VARS[k]);
     // No class "altcha" on the element: the engine's own .altcha rule hides anything with that
     // class that has no data-visible, which would hide the box.
@@ -270,6 +290,7 @@
       else form.appendChild(holder);
     }
     holder.appendChild(w);
+    tickLook(w);
     form.__abBox = holder;
     form.__abWidget = w;
   }
