@@ -10,6 +10,7 @@
       site's profile.js). As there, a hidden field takes the group's data-ms-member and gets the ticked values joined with "|".
    5. Footer newsletter (ADR-105): the Join button (.footer_submit) is hidden at rest in the style sheet; focusing the email input adds its combo
       is-visible (fade and 8px slide are the sheet's). It stays while focus is inside the form or the field holds an address.
+      Focusing the input also sets its placeholder to 'Enter your email address' (ADR-132); the placeholder is not put back on blur.
    6. Team member page, "See all our people" (ADR-120): the button (aria-controls names the more-grid) hides the grid's items after the third,
       and a press (click, Enter or Space: it is a role="button" block) shows them in place, a second press hides them again; aria-expanded follows.
       No motion, so nothing to reduce. */
@@ -95,7 +96,10 @@
   if (footerInput && footerSubmit && footerInput.form) {
     const footerForm = footerInput.form;
     if (footerInput.value) footerSubmit.classList.add('is-visible');
-    footerInput.addEventListener('focus', () => footerSubmit.classList.add('is-visible'));
+    footerInput.addEventListener('focus', () => {
+      footerSubmit.classList.add('is-visible');
+      footerInput.placeholder = 'Enter your email address';
+    });
     footerForm.addEventListener('focusout', () => {
       window.requestAnimationFrame(() => {
         if (footerForm.contains(document.activeElement) || footerInput.value) return;
