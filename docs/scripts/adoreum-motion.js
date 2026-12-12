@@ -251,7 +251,9 @@
     const link = nav.querySelector('.nav_logo-link');
     const img = link && link.querySelector('.nav_logo');
     if (!img) return;
-    const ink = link.classList.contains('is-pink') ? COLOUR['is-pink'] : COLOUR['is-brown'];
+    /* The ink follows the image the page shows: the brown bars use logo-nav-on-brown.svg (pink ink). Live, the link has Webflow variant
+       classes, not is-pink, so the class cannot tell. */
+    const ink = /on-brown/.test(img.getAttribute('src') || '') ? COLOUR['is-pink'] : COLOUR['is-brown'];
     const logo = drawLogo(ink, 'nav_logo');
     /* The link keeps its accessible name: the image's alt moves to the link before the image is hidden (the drawn logo is aria-hidden). */
     if (!link.getAttribute('aria-label')) link.setAttribute('aria-label', img.getAttribute('alt') || 'Adoreum');
