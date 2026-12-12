@@ -9,7 +9,7 @@
      The panel colour comes from the page path (the LOADER_COLOURS pairs of cms/build-site.py; an unknown path is grey).
    - The images come from the folder of this script's own URL (live: the splash-*.svg files next to it; local: shared/ -> ../assets/).
    - Fail open: nothing is hidden before this script runs; if the play throws, the loader is removed and every hold cleared.
-   - The scroll reveals and the illustrations' parallax (they were in shared/runtime-preview.js) run from here, once the document is parsed.
+   - The scroll reveals (they were in shared/runtime-preview.js) run from here, once the document is parsed.
 
    What it does:
    1. Decides the layer once, before the body is read: `splash` on the first page of a visit and on a reload (the referrer is not this site,
@@ -26,10 +26,10 @@
       Per-frame values are runtime values: SVG transform attributes, and element.animate holds on the nav while the splash runs.
    4. Starts Lenis (bundled below, MIT licence kept): wheel only (lerp 0.1), touch stays native, anchor links stay with webflow.js
       (anchors off), nested scroll areas (the open nav room, dropdown lists) keep their own scroll (allowNestedScroll).
-   5. Scroll reveals and parallax (moved here from runtime-preview.js, ADR-148): see startReveals. */
+   5. Scroll reveals (moved here from runtime-preview.js, ADR-148; Lift since v5, ADR-149 direction C): see startReveals. */
 (function () {
-  if (window.__adoreumMotionLiveV3) return;
-  window.__adoreumMotionLiveV3 = true;
+  if (window.__adoreumMotionLiveV5) return;
+  window.__adoreumMotionLiveV5 = true;
   /* The script's own URL, read now: document.currentScript is only set while the script runs its first synchronous pass. */
   const scriptSrc = (document.currentScript && document.currentScript.src) || '';
 
@@ -326,7 +326,8 @@
     const colour = loaderColour();
     const suffix = colour === 'brown' ? '-pink' : '';
     const base = imageBase();
-    const small = !!(window.matchMedia && window.matchMedia('(max-width: 479px)').matches);
+    const phone = window.matchMedia ? window.matchMedia('(max-width: 479px)') : null;
+    const small = !!(phone && phone.matches);
     const component = styled('div', 'loader_component', { position: 'relative' });
     component.setAttribute('aria-hidden', 'true');
     const isPage = state === 'page';
@@ -351,6 +352,20 @@
     layer.appendChild(panel);
     component.appendChild(layer);
     document.body.insertBefore(component, document.body.firstChild);
+    /* The logo size follows the 479px edge while the loader is there, as the old motion.css rule did on a resize. */
+    if (phone) {
+      const resize = function () {
+        if (!component.isConnected) {
+          if (phone.removeEventListener) phone.removeEventListener('change', resize);
+          else if (phone.removeListener) phone.removeListener(resize);
+          return;
+        }
+        logo.style.setProperty('width', phone.matches ? '10rem' : '15rem');
+        logo.style.setProperty('height', phone.matches ? '8.75rem' : '13.125rem');
+      };
+      if (phone.addEventListener) phone.addEventListener('change', resize);
+      else if (phone.addListener) phone.addListener(resize);
+    }
     return component;
   };
 
@@ -613,6 +628,12 @@
       if (gone) return;
       gone = true;
       window.location.href = href;
+      /* A navigation that never replaces this page (a cancelled "leave site?" prompt): the content comes back after 2 s. */
+      setTimeout(function () {
+        leaving.splice(0).forEach(function (a) {
+          a.cancel();
+        });
+      }, 2000);
     };
     if (leaving.length) leaving[0].finished.then(go, go);
     setTimeout(go, 420);
@@ -750,15 +771,16 @@
     });
   };
 
-  /* Scroll reveals and the illustrations' parallax (ADR-146, ADR-147 round 7; moved here from shared/runtime-preview.js, ADR-148):
-   - section headings (h2, h3) rise 3rem out of a slant (skewY 4deg) and a 10px blur;
-   - photos and cards open behind a curtain (clip-path from the bottom) while easing out of a 1.12 zoom and rising 2rem;
-   - illustrations rise 3rem and turn from -5deg, then drift gently with the scroll (parallax, up to 2.5rem, until they leave the screen);
-   - paragraphs, list items and buttons rise 2rem; in the policy bodies (rich text) headings rise 2rem out of a 6px blur and paragraphs 1.25rem.
-   Each plays once, 1.1 s (policy text 0.8 s), when 10% into the screen; a batch entering together follows one after another, 90 ms apart
-   (at most 540 ms). Only what starts below the first screen moves. The start state is set here, immediately before observing, and only
-   where IntersectionObserver exists; if anything throws, every reveal is cancelled and the page shows. This script returns at the top
-   for reduced motion, so none of this runs there. The nav, the footer, forms, small icons and style-guide specimens stay still. */
+  /* Scroll reveals: Lift (his pick 2026-12-12 14:11, "Lift is better", ADR-149 direction C; v5). A restrained fade and lift, long and quiet:
+   - section headings (h2, h3, h4) move as a whole, rising 1.5rem over 1.8 s (in the policy bodies, rich text: 1rem over 1.3 s);
+   - illustrations rise 2.5rem over 2 s; photos and cards rise 2rem over 1.8 s;
+   - paragraphs, list items and buttons rise 1rem over 1.6 s (rich text: 0.75rem over 1.2 s), 0.16 s after their slot.
+   All ease cubic-bezier(0.25, 1, 0.5, 1); no blur, no mask, no bounce, no parallax. Each plays once, when 12% into the screen; a batch
+   entering together follows one after another, 160 ms apart (at most 800 ms). A piece the page jumps past (a fast flick, an anchor link)
+   never enters the screen, so on scroll anything already above the screen plays at once. Only what starts below the first screen moves.
+   The start state is set here, immediately before observing, and only where IntersectionObserver exists; if anything throws, the reveals
+   are cancelled and the page shows (one reveal that throws as it plays is cancelled alone). This script returns at the top for reduced
+   motion, so none of this runs there. The nav, the footer, forms, small icons and style-guide specimens stay still. */
   let revealsStarted = false;
   const startReveals = function () {
     if (revealsStarted || document.readyState === 'loading') return;
@@ -768,10 +790,14 @@
     if (!main) return;
     const reveals = new Map();
     let observer = null;
+    let onScroll = null;
     try {
       const cards = '.team-card_component, .plans_column';
       const rich = '.w-richtext, .text-rich-text, .policy_body';
       const skip = '.w-form, .fs-styleguide_item, .policy_toc';
+      const isHeading = function (el) {
+        return /^H[2-4]$/.test(el.tagName);
+      };
       const isArt = function (el) {
         return el.tagName === 'IMG' && /illustration|drawing/.test(el.className);
       };
@@ -781,82 +807,80 @@
         if (el.tagName === 'IMG' && (el.getAttribute('width') || 0) < 48 && el.getBoundingClientRect().width < 48) return false;
         if ((el.tagName === 'P' || el.tagName === 'LI') && el.closest('a, .button')) return false;
         if (el.tagName === 'P' && el.parentElement && el.parentElement.closest('li')) return false;
+        if (isHeading(el) && el.parentElement && el.parentElement.closest('h1, h2, h3, h4')) return false;
         return el.getBoundingClientRect().top > window.innerHeight;
       });
       if (!targets.length) return;
 
-      const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+      const EASE = 'cubic-bezier(0.25, 1, 0.5, 1)';
+      const GAP = 160;
+      const lift = function (rem) {
+        return [{ opacity: 0, transform: 'translateY(' + rem + 'rem)' }, { opacity: 1, transform: 'translateY(0)' }];
+      };
       const plan = function (el) {
-        const heading = /^H[2-4]$/.test(el.tagName);
-        if (el.closest(rich)) {
-          return heading
-            ? { frames: [{ opacity: 0, transform: 'translateY(2rem)', filter: 'blur(6px)' }, { opacity: 1, transform: 'translateY(0)', filter: 'blur(0px)' }], time: 800 }
-            : { frames: [{ opacity: 0, transform: 'translateY(1.25rem)' }, { opacity: 1, transform: 'translateY(0)' }], time: 800 };
-        }
-        if (heading) {
-          return { frames: [{ opacity: 0, transform: 'translateY(3rem) skewY(4deg)', filter: 'blur(10px)' }, { opacity: 1, transform: 'translateY(0) skewY(0deg)', filter: 'blur(0px)' }], time: 1100 };
-        }
-        if (isArt(el)) {
-          return { frames: [{ opacity: 0, transform: 'translateY(3rem) rotate(-5deg)' }, { opacity: 1, transform: 'translateY(0) rotate(0deg)' }], time: 1100, drift: true };
-        }
-        if (el.tagName === 'IMG' || el.matches(cards)) {
-          return { frames: [{ opacity: 0, clipPath: 'inset(100% 0% 0% 0%)', transform: 'translateY(2rem) scale(1.12)' }, { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', transform: 'translateY(0) scale(1)' }], time: 1100 };
-        }
-        return { frames: [{ opacity: 0, transform: 'translateY(2rem)' }, { opacity: 1, transform: 'translateY(0)' }], time: 1100 };
+        const inRich = !!el.closest(rich);
+        if (isHeading(el)) return inRich ? { frames: lift(1), time: 1300, after: 0 } : { frames: lift(1.5), time: 1800, after: 0 };
+        if (isArt(el)) return { frames: lift(2.5), time: 2000, after: 0 };
+        if (el.tagName === 'IMG' || el.matches(cards)) return { frames: lift(2), time: 1800, after: 0 };
+        return inRich ? { frames: lift(0.75), time: 1200, after: 160 } : { frames: lift(1), time: 1600, after: 160 };
       };
 
-      const drifting = [];
+      /* Plays one piece; base = its slot in the batch that arrived together. A throw cancels that one reveal, so it shows. */
+      const trigger = function (el, base) {
+        const reveal = reveals.get(el);
+        reveals.delete(el);
+        if (!reveal) return;
+        try {
+          observer.unobserve(el);
+          reveal.anim.effect.updateTiming({ delay: base + reveal.after });
+          reveal.anim.play();
+          reveal.anim.finished.then(function () { reveal.anim.cancel(); }, function () {});
+        } catch (e) {
+          try {
+            reveal.anim.cancel();
+          } catch (err) {}
+        }
+        if (!reveals.size && onScroll) window.removeEventListener('scroll', onScroll);
+      };
       observer = new IntersectionObserver(function (entries) {
         let n = 0;
         entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          const reveal = reveals.get(entry.target);
-          observer.unobserve(entry.target);
-          if (!reveal) return;
-          reveal.effect.updateTiming({ delay: Math.min(n, 6) * 90 });
+          if (!entry.isIntersecting || !reveals.has(entry.target)) return;
+          trigger(entry.target, Math.min(n, 5) * GAP);
           n += 1;
-          reveal.play();
-          reveal.finished.then(function () { reveal.cancel(); }, function () {});
         });
-      }, { rootMargin: '0px 0px -10% 0px' });
+      }, { rootMargin: '0px 0px -12% 0px' });
       /* The start state (element.animate, paused at 0) is set right before each element is observed. */
       targets.forEach(function (el) {
         const p = plan(el);
-        const reveal = el.animate(p.frames, { duration: p.time, easing: EASE, fill: 'both' });
-        reveal.pause();
-        reveal.currentTime = 0;
-        reveals.set(el, reveal);
-        if (p.drift) drifting.push(el);
+        const anim = el.animate(p.frames, { duration: p.time, easing: EASE, fill: 'both' });
+        anim.pause();
+        anim.currentTime = 0;
+        reveals.set(el, { anim: anim, after: p.after });
         observer.observe(el);
       });
 
-      /* The illustrations' parallax: a runtime offset (the CSS translate property, which adds to the reveal's transform), from where the
-         illustration sits on the screen, written once a frame while the page scrolls. */
-      if (drifting.length) {
-        let ticking = false;
-        const drift = function () {
-          ticking = false;
-          const h = window.innerHeight;
-          drifting.forEach(function (el) {
-            const r = el.getBoundingClientRect();
-            if (r.bottom < -h || r.top > 2 * h) return;
-            const mid = (r.top + r.height / 2 - h / 2) / h;
-            el.style.translate = '0 ' + (Math.max(-1, Math.min(1, mid)) * -2.5).toFixed(3) + 'rem';
-          });
-        };
-        window.addEventListener('scroll', function () {
-          if (ticking) return;
-          ticking = true;
-          requestAnimationFrame(drift);
-        }, { passive: true });
-        drift();
-      }
+      /* The fast-scroll sweep: once a frame while the page scrolls, anything whose bottom is above the screen plays at once. */
+      let sweeping = false;
+      const sweep = function () {
+        sweeping = false;
+        reveals.forEach(function (reveal, el) {
+          if (el.getBoundingClientRect().bottom < 0) trigger(el, 0);
+        });
+      };
+      onScroll = function () {
+        if (sweeping) return;
+        sweeping = true;
+        requestAnimationFrame(sweep);
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
     } catch (e) {
       /* Fail open: nothing stays hidden. */
       if (observer) observer.disconnect();
+      if (onScroll) window.removeEventListener('scroll', onScroll);
       reveals.forEach(function (reveal) {
         try {
-          reveal.cancel();
+          reveal.anim.cancel();
         } catch (err) {}
       });
       reveals.clear();
@@ -872,7 +896,7 @@
   const check = function () {
     const parsed = document.readyState !== 'loading';
     let loader = document.querySelector('.loader_component');
-    if (!loader && !made && document.body) {
+    if (!loader && !made && !played && document.body) {
       try {
         made = buildLoader();
         loader = made;
