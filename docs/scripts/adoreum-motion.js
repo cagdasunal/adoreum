@@ -2,10 +2,10 @@
    shared/adoreum-motion.min.js. ONE head script, loaded WITHOUT defer: the loader layer shows from the first paint.
 
    ADR-148 (one head script, v3 live): the three local helpers are folded in, so the live Webflow site needs nothing else.
-   - The script builds the loader markup itself (the markup of shared/partials/loader.html: same classes, same layers, same images) as the
+   - The script builds the loader markup itself (the markup of the former partial, now docs/archive/loader.html: same classes, same layers, same images) as the
      FIRST child of the body, the moment the body exists, only for the layer it will play (nothing when the layer is `off`). A page that
      already carries a .loader_component (an old local page) uses it and the script creates nothing.
-   - The motion.css class rules are element styles set by this script on the elements it creates (no style element, no CSS rule, no CSS variables).
+   - The former motion.css class rules (now docs/archive/motion.css) are element styles set by this script on the elements it creates (no style element, no CSS rule, no CSS variables).
      The panel colour comes from the page path (the LOADER_COLOURS pairs of cms/build-site.py; an unknown path is grey).
    - The images come from the folder of this script's own URL (live: the splash-*.svg files next to it; local: shared/ -> ../assets/).
    - Fail open: nothing is hidden before this script runs; if the play throws, the loader is removed and every hold cleared.
@@ -23,13 +23,15 @@
       (6.3 s). Page transitions: leaving fades the content out (0.34 s); arriving, the page panel fades away as the content rises (0.9 s),
       the nav standing still. A click (pointer down), any key or the wheel ends the splash or the panel at once.
       The loader is removed when it ends. The nav logo on every page is drawn live (SVG, letters as mask holes) with the same free letters.
+      ADR-168 (v6, BugHerd #9, #10): the nav logo's letters react to the pointer only while it is over the nav bar (.nav_bar), and a letter that has
+      settled is set exactly home (x, y and angle 0); the splash letters stop drifting and ease exactly home in the last SPLASH_REST ms before the fly-up.
       Per-frame values are runtime values: SVG transform attributes, and element.animate holds on the nav while the splash runs.
    4. Starts Lenis (bundled below, MIT licence kept): wheel only (lerp 0.1), touch stays native, anchor links stay with webflow.js
       (anchors off), nested scroll areas (the open nav room, dropdown lists) keep their own scroll (allowNestedScroll).
    5. Scroll reveals (moved here from runtime-preview.js, ADR-148; Lift since v5, ADR-149 direction C): see startReveals. */
 (function () {
-  if (window.__adoreumMotionLiveV5) return;
-  window.__adoreumMotionLiveV5 = true;
+  if (window.__adoreumMotionLiveV6) return;
+  window.__adoreumMotionLiveV6 = true;
   /* The script's own URL, read now: document.currentScript is only set while the script runs its first synchronous pass. */
   const scriptSrc = (document.currentScript && document.currentScript.src) || '';
 
@@ -100,6 +102,8 @@
      a little faster": the first letter falls at 0.15 s, 0.11 s apart; round 6: reach 95 units, push 60, pointer speed 3.4x, leans 0.9x / 1.5x). The nav logo on every page uses the same free letters while the page is used.
      The pointer effect needs a fine pointer that can hover (touch screens keep the image logo); reduced motion gets none of it. */
   const SPLASH = { fadeIn: 700, dropAt: 150, dropGap: 110, rollAt: 1900, rollGap: 90, hopAt: 3100, hopGap: 90, exitAt: 4900, exitMs: 1400 };
+  /* ADR-168 (BugHerd #10): in this last stretch before the fly-up the splash letters stop drifting and reacting and ease exactly home (SPLASH above is unchanged). */
+  const SPLASH_REST = 700;
   const EASE_EXIT = 'cubic-bezier(0.45, 0, 0.15, 1)';
   const GRAVITY = 1500;
   /* Each letter's body, A D O R E U M: spring stiffness and damping ratio (how it settles), bounce (restitution on the floor), rolling
@@ -193,6 +197,12 @@
     const cy = s.l.p[1];
     s.el.setAttribute('transform', 'translate(' + (s.x + cx).toFixed(2) + ' ' + (s.y + cy).toFixed(2) + ') rotate(' + s.r.toFixed(2) + ') translate(' + (-cx) + ' ' + (-cy) + ')');
   };
+  /* ADR-168: a letter exactly home. Written without render's 2-decimal rounding, so translate(cx cy) and translate(-cx -cy) cancel exactly (x, y, angle 0). */
+  const rest = function (s) {
+    const cx = s.l.p[0];
+    const cy = s.l.p[1];
+    s.el.setAttribute('transform', 'translate(' + cx + ' ' + cy + ') rotate(0) translate(' + (-cx) + ' ' + (-cy) + ')');
+  };
   const upright = function (s) {
     return Math.round(s.r / 360) * 360;
   };
@@ -239,8 +249,20 @@
     const roll = s.vx / c.radius * 57.3;
     s.vr += ((roll - s.vr) * 9 + (upright(s) - s.r) * 26) * dt;
     s.r += s.vr * dt;
+    const moving = Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(s.vr) > 0.05 || Math.abs(ax - s.x) + Math.abs(ay - s.y) > 0.05;
+    /* ADR-168: with nothing pulling it (no pointer, no drift) a letter that has stopped is set exactly home, not left a fraction off. */
+    if (!moving && !p && !drift) {
+      s.x = 0;
+      s.y = 0;
+      s.r = 0;
+      s.vx = 0;
+      s.vy = 0;
+      s.vr = 0;
+      rest(s);
+      return false;
+    }
     render(s);
-    return Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(s.vr) > 0.05 || Math.abs(ax - s.x) + Math.abs(ay - s.y) > 0.05;
+    return moving;
   };
 
   /* The nav logo, live on every page: the image is swapped for the drawn logo, whose free letters lean towards the pointer, get knocked
@@ -261,10 +283,17 @@
     link.appendChild(logo.svg);
     let raf = 0;
     let prev = 0;
+    /* ADR-168 (BugHerd #9): the letters react only while the pointer is over the nav bar; anywhere else the logo is still and holds its exact form. */
+    const bar = nav.querySelector('.nav_bar') || nav;
+    const overBar = function () {
+      if (!pointer.on) return false;
+      const box = bar.getBoundingClientRect();
+      return pointer.x >= box.left && pointer.x <= box.right && pointer.y >= box.top && pointer.y <= box.bottom;
+    };
     const frame = function (now) {
       const dt = Math.min(0.034, (now - prev) / 1000);
       prev = now;
-      const p = navLogo.held ? null : pointerIn(logo.svg.getBoundingClientRect());
+      const p = navLogo.held || !overBar() ? null : pointerIn(logo.svg.getBoundingClientRect());
       let moving = false;
       logo.letters.forEach(function (s) {
         if (settle(s, CHAR[s.i], p, dt, 1.5, false, now)) moving = true;
@@ -281,7 +310,7 @@
     navLogo.live = { link: link, svg: logo.svg, wake: wake };
   };
 
-  /* ADR-148: the loader built by the script (the markup of shared/partials/loader.html; the motion.css rules as element styles). */
+  /* ADR-148: the loader built by the script (the markup of the former partial, now docs/archive/loader.html; the motion.css rules, now docs/archive/motion.css, as element styles). */
   const PANEL = { pink: 'is-pink', grey: 'is-grey', brown: 'is-brown', white: 'is-white' };
   /* The page path: a live path ('/about', '/team/ben-whattam') or a local one ('/sites/adoreum/pages/about/index.html'). */
   const pagePath = function () {
@@ -547,6 +576,25 @@
         s.r += s.vr * dt;
         if (t >= s.land) s.phase = 'home';
         render(s);
+        return;
+      }
+      if (t >= SPLASH.exitAt - SPLASH_REST) {
+        const home = upright(s);
+        const k = 1 - Math.exp(-dt * 24);
+        s.x -= s.x * k;
+        s.y -= s.y * k;
+        s.r -= (s.r - home) * k;
+        s.vx = 0;
+        s.vy = 0;
+        s.vr = 0;
+        if (Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.r - home) < 0.05) {
+          s.x = 0;
+          s.y = 0;
+          s.r = 0;
+          rest(s);
+        } else {
+          render(s);
+        }
         return;
       }
       settle(s, c, exiting ? null : p, dt, 0.9, !exiting && (!pointer.on || performance.now() - pointer.at > 1000), t);
