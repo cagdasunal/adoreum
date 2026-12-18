@@ -20,18 +20,19 @@
    3. Plays that layer: no style element and no CSS rule are written. Splash (ADR-147 round 4): the page's own nav on the panel's centre
       line as Figma 1:1023 draws it, the big logo above it in its centre column; every letter a free body (falls, bounces, rolls, hops home,
       reacts to the pointer on its own); then the nav slides up, the big logo flies into the nav logo and the panel closes into the nav bar
-      (6.3 s). Page transitions: leaving fades the content out (0.34 s); arriving, the page panel fades away as the content rises (0.9 s),
+      (7.8 s). Page transitions: leaving fades the content out (0.34 s); arriving, the page panel fades away as the content rises (0.9 s),
       the nav standing still. A click (pointer down), any key or the wheel ends the splash or the panel at once.
       The loader is removed when it ends. The nav logo on every page is drawn live (SVG, letters as mask holes) with the same free letters.
       ADR-168 (v6, BugHerd #9, #10): the nav logo's letters react to the pointer only while it is over the nav bar (.nav_bar), and a letter that has
       settled is set exactly home (x, y and angle 0); the splash letters stop drifting and ease exactly home in the last SPLASH_REST ms before the fly-up.
+      ADR-169 (v7, BugHerd #10): the splash holds 1.5 s longer for people to play with the letters: the fly-up starts at 6.4 s (exitAt), not 4.9 s.
       Per-frame values are runtime values: SVG transform attributes, and element.animate holds on the nav while the splash runs.
    4. Starts Lenis (bundled below, MIT licence kept): wheel only (lerp 0.1), touch stays native, anchor links stay with webflow.js
       (anchors off), nested scroll areas (the open nav room, dropdown lists) keep their own scroll (allowNestedScroll).
    5. Scroll reveals (moved here from runtime-preview.js, ADR-148; Lift since v5, ADR-149 direction C): see startReveals. */
 (function () {
-  if (window.__adoreumMotionLiveV6) return;
-  window.__adoreumMotionLiveV6 = true;
+  if (window.__adoreumMotionLiveV7) return;
+  window.__adoreumMotionLiveV7 = true;
   /* The script's own URL, read now: document.currentScript is only set while the script runs its first synchronous pass. */
   const scriptSrc = (document.currentScript && document.currentScript.src) || '';
 
@@ -97,11 +98,11 @@
      Every letter is a free body with its own weight, bounce and rolling radius (CHAR): it falls into the triangle under gravity and bounces on
      the triangle's floor (Figma arrangement 02), rolls along the floor to arrangement 03 turning as it rolls, then hops up into the logo
      (arrangement 01), some with a flip, and settles. Near the pointer a letter is knocked away and rolls; every letter leans towards the
-     pointer at its own pace. At 4.9 s, on time, the nav slides up to its place, the big logo flies into the small logo's box and the panel
-     closes upwards into the nav bar (1.4 s): 6.3 s in all (round 7, his 01:47 "The letters must appear faster. The animation overall can be
-     a little faster": the first letter falls at 0.15 s, 0.11 s apart; round 6: reach 95 units, push 60, pointer speed 3.4x, leans 0.9x / 1.5x). The nav logo on every page uses the same free letters while the page is used.
+     pointer at its own pace. At 6.4 s, on time, the nav slides up to its place, the big logo flies into the small logo's box and the panel
+     closes upwards into the nav bar (1.4 s): 7.8 s in all (ADR-169, the longer hold of BugHerd #10; round 7, his 01:47 "The letters must appear
+     faster": the first letter falls at 0.15 s, 0.11 s apart; round 6: reach 95 units, push 60, pointer speed 3.4x, leans 0.9x / 1.5x). The nav logo on every page uses the same free letters while the page is used.
      The pointer effect needs a fine pointer that can hover (touch screens keep the image logo); reduced motion gets none of it. */
-  const SPLASH = { fadeIn: 700, dropAt: 150, dropGap: 110, rollAt: 1900, rollGap: 90, hopAt: 3100, hopGap: 90, exitAt: 4900, exitMs: 1400 };
+  const SPLASH = { fadeIn: 700, dropAt: 150, dropGap: 110, rollAt: 1900, rollGap: 90, hopAt: 3100, hopGap: 90, exitAt: 6400, exitMs: 1400 };
   /* ADR-168 (BugHerd #10): in this last stretch before the fly-up the splash letters stop drifting and reacting and ease exactly home (SPLASH above is unchanged). */
   const SPLASH_REST = 700;
   const EASE_EXIT = 'cubic-bezier(0.45, 0, 0.15, 1)';
